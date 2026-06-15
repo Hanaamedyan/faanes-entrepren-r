@@ -233,20 +233,31 @@ function initInteractions(){
   const nav = document.querySelector('.nav');
   addEventListener('scroll',()=>{nav.classList.toggle('solid',scrollY>40);});
 
-  // Mobile menu
-  const burger = document.querySelector('.burger');
-  const mob = document.getElementById('mob');
-  if(burger && mob){
-    const toggleMenu = (open)=>{
-      const isOpen = typeof open === 'boolean' ? open : !mob.classList.contains('open');
-      burger.classList.toggle('x', isOpen);
-      mob.classList.toggle('open', isOpen);
-      document.body.classList.toggle('no-scroll', isOpen);
-      if(window.__lenis){ isOpen ? window.__lenis.stop() : window.__lenis.start(); }
-    };
-    burger.addEventListener('click',()=>toggleMenu());
-    mob.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>toggleMenu(false)));
-  }
+  // Mobile menu — event delegation for robustness
+  const toggleMenu = (forceOpen)=>{
+    const burger = document.querySelector('.burger');
+    const mob = document.getElementById('mob');
+    if(!burger || !mob) return;
+    const isOpen = typeof forceOpen === 'boolean' ? forceOpen : !mob.classList.contains('open');
+    burger.classList.toggle('x', isOpen);
+    mob.classList.toggle('open', isOpen);
+    document.body.classList.toggle('no-scroll', isOpen);
+    if(window.__lenis){ isOpen ? window.__lenis.stop() : window.__lenis.start(); }
+  };
+  document.addEventListener('click', e=>{
+    if(e.target.closest('.burger')){ e.preventDefault(); toggleMenu(); return; }
+    if(e.target.closest('.mob a')){ toggleMenu(false); }
+  });
+  // Clean up no-scroll if window resizes back to desktop
+  addEventListener('resize',()=>{
+    if(innerWidth>768){
+      document.body.classList.remove('no-scroll');
+      const mob = document.getElementById('mob');
+      const burger = document.querySelector('.burger');
+      if(mob) mob.classList.remove('open');
+      if(burger) burger.classList.remove('x');
+    }
+  });
 
   // Click-toggle dropdowns (for keyboard / touch fallback)
   document.querySelectorAll('.nav-it').forEach(it=>{
@@ -269,21 +280,28 @@ function initInteractions(){
   },{threshold:.12,rootMargin:'0px 0px -80px 0px'});
   document.querySelectorAll('.rev').forEach(el=>io.observe(el));
 
-  // Lenis (desktop only — mobile uses native scroll for smoothness)
+  // Lenis (desktop only). Single RAF source — gsap.ticker if GSAP loaded, else own loop.
   if(window.Lenis && !IS_TOUCH && !IS_REDUCED){
-    const lenis = new Lenis({lerp:.085,wheelMultiplier:.9,smoothWheel:true,syncTouch:false});
-    window.__lenis = lenis;
-    function raf(t){lenis.raf(t);requestAnimationFrame(raf);}
-    requestAnimationFrame(raf);
-    if(window.gsap && window.ScrollTrigger){
-      gsap.registerPlugin(ScrollTrigger);
-      lenis.on('scroll',ScrollTrigger.update);
-      gsap.ticker.add(t=>lenis.raf(t*1000));
-      gsap.ticker.lagSmoothing(0);
-      if(document.querySelector('.hero-inner')){
-        gsap.to('.hero-inner',{opacity:0,scale:.94,y:-50,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
-        gsap.to('.hero-img',{scale:1.1,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
+    try{
+      const lenis = new Lenis({lerp:.085,wheelMultiplier:.9,smoothWheel:true,syncTouch:false});
+      window.__lenis = lenis;
+      if(window.gsap && window.ScrollTrigger){
+        gsap.registerPlugin(ScrollTrigger);
+        lenis.on('scroll',ScrollTrigger.update);
+        gsap.ticker.add(t=>lenis.raf(t*1000));
+        gsap.ticker.lagSmoothing(0);
+        if(document.querySelector('.hero-inner')){
+          gsap.to('.hero-inner',{opacity:0,scale:.94,y:-50,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
+          gsap.to('.hero-img',{scale:1.1,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
+        }
+      } else {
+        function raf(t){lenis.raf(t);requestAnimationFrame(raf);}
+        requestAnimationFrame(raf);
       }
+    } catch(err){
+      console.warn('Lenis init failed, using native scroll', err);
+      document.documentElement.style.overflow='';
+      document.body.style.overflow='';
     }
   }
 
