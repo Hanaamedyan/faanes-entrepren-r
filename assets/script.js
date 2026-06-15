@@ -212,102 +212,110 @@ function injectChrome(activeSlug){
 }
 
 // ━━━ Interactions ━━━
-const IS_TOUCH = matchMedia('(pointer:coarse)').matches || matchMedia('(hover:none)').matches;
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches;
 const IS_REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function initInteractions(){
-  // Magnetic buttons — desktop only
-  if(!IS_TOUCH){
-    document.querySelectorAll('.btn-pri,.nav-cta').forEach(b=>{
-      b.addEventListener('mousemove',e=>{
-        const r=b.getBoundingClientRect();
-        const x=(e.clientX-r.left-r.width/2)*.22;
-        const y=(e.clientY-r.top-r.height/2)*.22;
-        b.style.transform=`translate(${x}px,${y}px)`;
-      });
-      b.addEventListener('mouseleave',()=>{b.style.transform='';});
+
+  // ── Nav solid on scroll ──
+  const nav = document.querySelector('.nav');
+  if(nav){
+    const onScroll = ()=>{ nav.classList.toggle('solid', window.scrollY > 40); };
+    window.addEventListener('scroll', onScroll, {passive:true});
+    onScroll();
+  }
+
+  // ── Burger / mobile menu ──
+  const burger = document.querySelector('.burger');
+  const mob    = document.getElementById('mob');
+  if(burger && mob){
+    let menuOpen = false;
+
+    function openMenu(){
+      menuOpen = true;
+      burger.classList.add('x');
+      mob.classList.add('open');
+      document.documentElement.style.overflow = 'hidden'; // lock html, not body
+    }
+    function closeMenu(){
+      menuOpen = false;
+      burger.classList.remove('x');
+      mob.classList.remove('open');
+      document.documentElement.style.overflow = '';
+    }
+
+    burger.addEventListener('click', e=>{
+      e.stopPropagation();
+      menuOpen ? closeMenu() : openMenu();
+    });
+
+    // Close when a link inside mob is tapped
+    mob.addEventListener('click', e=>{
+      if(e.target.tagName === 'A') closeMenu();
+    });
+
+    // Close on outside click
+    document.addEventListener('click', e=>{
+      if(menuOpen && !mob.contains(e.target) && !burger.contains(e.target)){
+        closeMenu();
+      }
+    });
+
+    // Reset on desktop resize
+    window.addEventListener('resize', ()=>{
+      if(window.innerWidth > 768) closeMenu();
     });
   }
 
-  // Solid nav on scroll
-  const nav = document.querySelector('.nav');
-  addEventListener('scroll',()=>{nav.classList.toggle('solid',scrollY>40);});
-
-  // Mobile menu — event delegation for robustness
-  const toggleMenu = (forceOpen)=>{
-    const burger = document.querySelector('.burger');
-    const mob = document.getElementById('mob');
-    if(!burger || !mob) return;
-    const isOpen = typeof forceOpen === 'boolean' ? forceOpen : !mob.classList.contains('open');
-    burger.classList.toggle('x', isOpen);
-    mob.classList.toggle('open', isOpen);
-    document.body.classList.toggle('no-scroll', isOpen);
-    if(window.__lenis){ isOpen ? window.__lenis.stop() : window.__lenis.start(); }
-  };
-  document.addEventListener('click', e=>{
-    if(e.target.closest('.burger')){ e.preventDefault(); toggleMenu(); return; }
-    if(e.target.closest('.mob a')){ toggleMenu(false); }
-  });
-  // Clean up no-scroll if window resizes back to desktop
-  addEventListener('resize',()=>{
-    if(innerWidth>768){
-      document.body.classList.remove('no-scroll');
-      const mob = document.getElementById('mob');
-      const burger = document.querySelector('.burger');
-      if(mob) mob.classList.remove('open');
-      if(burger) burger.classList.remove('x');
-    }
-  });
-
-  // Click-toggle dropdowns (for keyboard / touch fallback)
+  // ── Desktop nav dropdowns ──
   document.querySelectorAll('.nav-it').forEach(it=>{
-    const a = it.querySelector('.nav-a');
-    if(it.querySelector('.nav-dd')){
-      a.addEventListener('click',e=>{
-        e.preventDefault();
-        document.querySelectorAll('.nav-it').forEach(o=>{if(o!==it)o.classList.remove('open');});
-        it.classList.toggle('open');
-      });
-    }
+    const trigger = it.querySelector('.nav-a');
+    if(!trigger || !it.querySelector('.nav-dd')) return;
+    trigger.addEventListener('click', e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      const wasOpen = it.classList.contains('open');
+      document.querySelectorAll('.nav-it.open').forEach(o=>o.classList.remove('open'));
+      if(!wasOpen) it.classList.add('open');
+    });
   });
-  document.addEventListener('click',e=>{
-    if(!e.target.closest('.nav-it')) document.querySelectorAll('.nav-it.open').forEach(o=>o.classList.remove('open'));
+  document.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-it.open').forEach(o=>o.classList.remove('open'));
   });
 
-  // Reveal observer
+  // ── Scroll reveal ──
   const io = new IntersectionObserver(ents=>{
-    ents.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target);}});
-  },{threshold:.12,rootMargin:'0px 0px -80px 0px'});
+    ents.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('on'); io.unobserve(e.target); } });
+  }, {threshold:0.1, rootMargin:'0px 0px -60px 0px'});
   document.querySelectorAll('.rev').forEach(el=>io.observe(el));
 
-  // Lenis (desktop only). Single RAF source — gsap.ticker if GSAP loaded, else own loop.
-  if(window.Lenis && !IS_TOUCH && !IS_REDUCED){
+  // ── Smooth scroll (native CSS handles it; Lenis only on desktop non-touch) ──
+  if(!IS_TOUCH && !IS_REDUCED && window.Lenis){
     try{
-      const lenis = new Lenis({lerp:.085,wheelMultiplier:.9,smoothWheel:true,syncTouch:false});
+      const lenis = new Lenis({lerp:0.1, smoothWheel:true});
       window.__lenis = lenis;
-      if(window.gsap && window.ScrollTrigger){
-        gsap.registerPlugin(ScrollTrigger);
-        lenis.on('scroll',ScrollTrigger.update);
-        gsap.ticker.add(t=>lenis.raf(t*1000));
-        gsap.ticker.lagSmoothing(0);
-        if(document.querySelector('.hero-inner')){
-          gsap.to('.hero-inner',{opacity:0,scale:.94,y:-50,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
-          gsap.to('.hero-img',{scale:1.1,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
-        }
-      } else {
-        function raf(t){lenis.raf(t);requestAnimationFrame(raf);}
-        requestAnimationFrame(raf);
-      }
-    } catch(err){
-      console.warn('Lenis init failed, using native scroll', err);
-      document.documentElement.style.overflow='';
-      document.body.style.overflow='';
-    }
+      function lenisRaf(time){ lenis.raf(time); requestAnimationFrame(lenisRaf); }
+      requestAnimationFrame(lenisRaf);
+    } catch(e){ /* fall back to native */ }
   }
 
-  // Vanilla-Tilt — desktop only, lighter settings
-  if(window.VanillaTilt && !IS_TOUCH && !IS_REDUCED){
-    VanillaTilt.init(document.querySelectorAll('.card,.div-card,.k-card,.news-it'),{max:4,speed:600,glare:true,'max-glare':.15,perspective:1400,scale:1.01});
+  // ── Vanilla-Tilt (desktop only) ──
+  if(!IS_TOUCH && !IS_REDUCED && window.VanillaTilt){
+    VanillaTilt.init(
+      document.querySelectorAll('.card,.div-card,.k-card'),
+      {max:4, speed:600, glare:true, 'max-glare':0.1, perspective:1400, scale:1.01}
+    );
+  }
+
+  // ── Magnetic buttons (desktop only) ──
+  if(!IS_TOUCH){
+    document.querySelectorAll('.btn-pri,.nav-cta').forEach(b=>{
+      b.addEventListener('mousemove', e=>{
+        const r = b.getBoundingClientRect();
+        b.style.transform = `translate(${(e.clientX-r.left-r.width/2)*0.22}px,${(e.clientY-r.top-r.height/2)*0.22}px)`;
+      });
+      b.addEventListener('mouseleave', ()=>{ b.style.transform=''; });
+    });
   }
 }
 

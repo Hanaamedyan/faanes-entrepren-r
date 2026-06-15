@@ -26,7 +26,8 @@
 *{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:300;line-height:1.6;overflow-x:hidden;min-height:100vh;display:flex;flex-direction:column;}
-body.no-scroll{position:fixed;width:100%;overflow:hidden;}
+/* scroll lock on html — avoids iOS position:fixed jump */
+html.no-scroll{overflow:hidden;}
 em,.em{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:var(--green-3);}
 main{flex:1;}
 img{max-width:100%;display:block;}
