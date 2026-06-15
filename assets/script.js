@@ -116,7 +116,7 @@ function buildMobile(){
     }
     return `<a href="${rel(it.href)}" style="font-size:1.6rem;">${it.label}</a>`;
   }).join('');
-  return `<div class="mob" id="mob"><a href="tel:+4795946670" class="phone">📞 Ring · 959 46 670</a>${blocks}</div>`;
+  return `<div class="mob" id="mob"><a href="tel:+4795946670" class="phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Ring · 959 46 670</a>${blocks}</div>`;
 }
 
 function buildFooter(){
@@ -212,27 +212,22 @@ function injectChrome(activeSlug){
 }
 
 // ━━━ Interactions ━━━
-function initInteractions(){
-  const dot = document.querySelector('.cur-d');
-  const ring = document.querySelector('.cur-r');
-  let mx=0,my=0,rx=0,ry=0;
-  addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;dot.style.left=mx+'px';dot.style.top=my+'px';});
-  (function loop(){rx+=(mx-rx)*.18;ry+=(my-ry)*.18;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(loop);})();
-  document.querySelectorAll('a,button,.card,.emp,.k-card,.div-card,.news-it,.calc-opt').forEach(el=>{
-    el.addEventListener('mouseenter',()=>ring.classList.add('h'));
-    el.addEventListener('mouseleave',()=>ring.classList.remove('h'));
-  });
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches || matchMedia('(hover:none)').matches;
+const IS_REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  // Magnetic buttons
-  document.querySelectorAll('.btn-pri,.nav-cta').forEach(b=>{
-    b.addEventListener('mousemove',e=>{
-      const r=b.getBoundingClientRect();
-      const x=(e.clientX-r.left-r.width/2)*.22;
-      const y=(e.clientY-r.top-r.height/2)*.22;
-      b.style.transform=`translate(${x}px,${y}px)`;
+function initInteractions(){
+  // Magnetic buttons — desktop only
+  if(!IS_TOUCH){
+    document.querySelectorAll('.btn-pri,.nav-cta').forEach(b=>{
+      b.addEventListener('mousemove',e=>{
+        const r=b.getBoundingClientRect();
+        const x=(e.clientX-r.left-r.width/2)*.22;
+        const y=(e.clientY-r.top-r.height/2)*.22;
+        b.style.transform=`translate(${x}px,${y}px)`;
+      });
+      b.addEventListener('mouseleave',()=>{b.style.transform='';});
     });
-    b.addEventListener('mouseleave',()=>{b.style.transform='';});
-  });
+  }
 
   // Solid nav on scroll
   const nav = document.querySelector('.nav');
@@ -274,9 +269,9 @@ function initInteractions(){
   },{threshold:.12,rootMargin:'0px 0px -80px 0px'});
   document.querySelectorAll('.rev').forEach(el=>io.observe(el));
 
-  // Lenis (buttery lerp mode)
-  if(window.Lenis){
-    const lenis = new Lenis({lerp:.085,wheelMultiplier:.9,touchMultiplier:1.6,smoothWheel:true,syncTouch:false});
+  // Lenis (desktop only — mobile uses native scroll for smoothness)
+  if(window.Lenis && !IS_TOUCH && !IS_REDUCED){
+    const lenis = new Lenis({lerp:.085,wheelMultiplier:.9,smoothWheel:true,syncTouch:false});
     window.__lenis = lenis;
     function raf(t){lenis.raf(t);requestAnimationFrame(raf);}
     requestAnimationFrame(raf);
@@ -292,9 +287,9 @@ function initInteractions(){
     }
   }
 
-  // Vanilla-Tilt on cards
-  if(window.VanillaTilt){
-    VanillaTilt.init(document.querySelectorAll('.card,.div-card,.emp,.k-card,.news-it'),{max:4,speed:600,glare:true,'max-glare':.15,perspective:1400,scale:1.01});
+  // Vanilla-Tilt — desktop only, lighter settings
+  if(window.VanillaTilt && !IS_TOUCH && !IS_REDUCED){
+    VanillaTilt.init(document.querySelectorAll('.card,.div-card,.k-card,.news-it'),{max:4,speed:600,glare:true,'max-glare':.15,perspective:1400,scale:1.01});
   }
 }
 
