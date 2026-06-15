@@ -289,15 +289,7 @@ function initInteractions(){
   }, {threshold:0.1, rootMargin:'0px 0px -60px 0px'});
   document.querySelectorAll('.rev').forEach(el=>io.observe(el));
 
-  // ── Smooth scroll (native CSS handles it; Lenis only on desktop non-touch) ──
-  if(!IS_TOUCH && !IS_REDUCED && window.Lenis){
-    try{
-      const lenis = new Lenis({lerp:0.1, smoothWheel:true});
-      window.__lenis = lenis;
-      function lenisRaf(time){ lenis.raf(time); requestAnimationFrame(lenisRaf); }
-      requestAnimationFrame(lenisRaf);
-    } catch(e){ /* fall back to native */ }
-  }
+  // Native scroll only — no JS scroll library
 
   // ── Vanilla-Tilt (desktop only) ──
   if(!IS_TOUCH && !IS_REDUCED && window.VanillaTilt){
